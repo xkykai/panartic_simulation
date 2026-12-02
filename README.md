@@ -100,6 +100,23 @@ In `output_dir`, every `[output] interval_hours` (default daily): `arctic_ocean_
 surface), `arctic_sea_ice_surface.jld2` (ice thickness, concentration, snow, ice velocity, albedo),
 `arctic_sea_ice_fluxes.jld2` (radiation and heat fluxes over the ice), and `checkpoint_iteration*.jld2` restart files.
 
+## Movie
+
+`visualization/movie.jl` makes a movie of the run's sea-ice concentration next to the satellite observations (OSI SAF),
+with the observed ice edge in red on the model map and the ice extent of both below. It has its own package
+environment (plotting packages are kept out of the run's environment) and runs on a CPU node with internet:
+
+```bash
+julia +1.13 --project=visualization -e 'using Pkg; Pkg.instantiate()'           # once
+julia +1.13 --project=visualization visualization/movie.jl my.toml              # movie of the whole run
+julia +1.13 --project=visualization visualization/movie.jl my.toml 2010-10-20   # a still of one day
+```
+
+It reads `arctic_sea_ice_surface.jld2` in `output_dir` and writes `<output_dir>/movie/`. Missing observations are
+downloaded into `observations/` (set `[visualization] observations_dir` in the config to put them elsewhere): daily
+OSI SAF ice concentration (OSI-450-a, available 1978–2020, ~1 MB per day) and the 12 monthly Blue Marble images of NASA
+Earth Observatory for the land (~30 MB). A three-year movie takes about 20 minutes with 4 cores and 24 GB of memory.
+
 ## Files
 
 | file | what |
@@ -109,6 +126,7 @@ surface), `arctic_sea_ice_surface.jld2` (ice thickness, concentration, snow, ice
 | `prepare_boundaries.jl`, `boundary_data.jl` | writing and reading the GLORYS strips along the open edges |
 | `albedo_formulations.jl` | the surface-type sea ice albedo (`[albedo] scheme = "surface_type"`) |
 | `jra55_read_fix.jl` | workaround for a NumericalEarth bug for runs that do not start on 1 January (from Nora's repo) |
+| `visualization/movie.jl` | the movie of sea-ice concentration against OSI SAF (own environment in `visualization/`) |
 | `prefetch_fix.jl` | [NumericalEarth.jl#974](https://github.com/NumericalEarth/NumericalEarth.jl/pull/974) (approved, not yet released), for `prefetch = true` |
 
 `[atmosphere] prefetch = true` loads the next JRA55 window in the background while the model runs
