@@ -1,0 +1,60 @@
+# Settings for panarctic.jl and prepare_boundaries.jl.
+#
+#   julia +1.13 --project=. prepare_boundaries.jl [config file]   # once per grid and period (CPU, downloads GLORYS)
+#   julia +1.13 --threads=4 --project=. panarctic.jl [config file]   # the run (GPU; slurm/run_8gpu.sbatch)
+#
+# For your own settings, copy it and pass the copy.
+# This one: 1/12 degree (9 km), 100 levels as in the 1/12° OMIP configuration of NumericalEarth.jl#59 (5500 m, 1.5 m
+# top cell), 2 years from 1 October 2010 on 8 GPUs, default (uncalibrated) parameters.
+
+architecture = "GPU"   # "GPU" or "CPU"
+gpus = 8               # GPUs (MPI ranks), each with a strip of the grid along y; needs a CUDA-aware MPI (README)
+
+[grid]
+spacing_km = 9      # largest horizontal grid spacing [km] (at the pole; ~15% finer near the Atlantic edge); 9 km = 1/12°
+Nz         = 100    # vertical levels (exponential stretching)
+depth      = 5500   # maximum depth (m)
+top_cell_m = 1.5    # thickness of the top cell (m); 29 levels in the top 100 m, 285 m at the bottom
+
+[time]
+start_date = 2010-10-01   # initial condition (GLORYS); the run starts at noon
+dt_minutes = 6            # time step, as in NumericalEarth.jl#59 at 1/12°
+stop_hours = 17544        # length of the run (2 years, to 1 October 2012 noon)
+
+[atmosphere]
+jra55 = "multi_year"   # "multi_year": JRA55 for the run's own dates; "repeat_year": the 1990–91 repeat year
+prefetch = true        # read the next JRA55 window in the background (NumericalEarth.jl#890); run julia with --threads=4
+
+[paths]
+data_dir   = ""                             # downloads (GEBCO, and GLORYS/JRA55 unless set below); "" = inside ~/.julia
+glorys_dir = "~/GLORYS_data"                # GLORYS downloads
+jra55_dir  = "~/JRA55_data"                 # JRA55 downloads
+output_dir = "output/oct2010_2yr_9km_nz100"  # relative to where you run; large, use scratch
+
+[boundaries]
+velocity_inflow_days      = 1    # oblique radiation on u, v: nudging timescale toward GLORYS on inflow
+tracer_inflow_km_atlantic = 20   # T, S reservoir inflow relaxation length; Atlantic side
+tracer_inflow_km_pacific  = 20   # T, S reservoir inflow relaxation length; Pacific side
+sea_ice_outflow = true           # ice leaves through the open edges, does not enter
+
+[boundary_data]
+dir        = "boundary_data/oct2010_2yr_9km_nz100"   # GLORYS strips along the two open edges, written by prepare_boundaries.jl
+keep_downloads = true                           # keep the raw GLORYS downloads after interpolating
+start_date = 2010-10-01                         # first day in the strips (normally = [time] start_date)
+
+[albedo]
+scheme = "surface_type"   # "surface_type" (snow/ice, cold/melting), "constant" or "ccsm3"
+value  = 0.64             # sea ice albedo for scheme = "constant"
+
+[output]
+interval_hours = 24   # surface fields (ocean, sea ice, fluxes), daily means/snapshots; ~30 MB per simulated day here
+
+[switches]
+sea_ice_dynamics = true   # false: no sea-ice dynamics
+albedo_offset    = 0.0    # added to the snow and ice albedos
+
+[checkpoint]
+interval_days = 30   # restart files (~3.6 GB each here); a run whose output_dir has restart files resumes from the latest
+
+[sea_ice]
+sea_ice_emissivity = 0.985   # physical value for snow and ice

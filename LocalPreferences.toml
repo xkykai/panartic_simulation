@@ -1,0 +1,7 @@
+# MPItrampoline forwards to the MPI library named by MPITRAMPOLINE_LIB (a CUDA-aware one for several GPUs, see
+# slurm/run_8gpu.sbatch); without it, to its bundled MPICH.
+[MPIPreferences]
+__clear__ = ["libmpi", "abi", "mpiexec", "cclibs", "preloads_env_switch"]
+_format = "1.0"
+binary = "MPItrampoline_jll"
+preloads = []

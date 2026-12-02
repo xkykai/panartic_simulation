@@ -80,12 +80,12 @@ centring = first(Array(Tᵉˣᵗ.times))   # time of a daily mean after 00:00 of
 boundary_dir   = config["boundary_data"]["dir"]
 boundary_start = DateTime(config["boundary_data"]["start_date"])
 strip_z = vertical_discretization(config["grid"])
-strip(edge) = boundary_strip_grid(arch, edge; x = (x₁, x₂), y = (y₁, y₂), size = (Nx, Ny, Nz), z = strip_z, halo = (7, 7, 7))
+strip(edge) = boundary_strip_grid(child_architecture(arch), edge; x = (x₁, x₂), y = (y₁, y₂), size = (Nx, Ny, Nz), z = strip_z, halo = (7, 7, 7))
 atlantic_strip, pacific_strip = strip(:atlantic), strip(:pacific)
 
 # Strip time = model time + offset: the strips count from 00:00 on boundary_start, with day n at (n-1) days.
 time_offset = Second(dates[1] - boundary_start).value - centring
-edge_series(name) = EdgeTimeSeries(boundary_dir, name, atlantic_strip, pacific_strip, Ny; time_offset)
+edge_series(name) = EdgeTimeSeries(boundary_dir, name, atlantic_strip, pacific_strip, size(grid, 2); time_offset)
 
 Tᵉˣᵗ, Sᵉˣᵗ, ηᵉˣᵗ = edge_series("T"), edge_series("S"), edge_series("η")
 uᶠ = FaceAverage{1}(edge_series("u"))
@@ -313,16 +313,18 @@ fill_halo_regions!(sea_ice.model.ice_concentration)
 # Warn about unstable stratification (N² < -1e-6 s⁻² between wet cells) in the initial state.
 
 cpu_grid = Oceananigans.Architectures.on_architecture(CPU(), grid)
-wet = [!immersed_inactive_node(i, j, k, cpu_grid, Center(), Center(), Center()) for i in 1:Nx, j in 1:Ny, k in 1:Nz]
+nx, ny, _ = size(grid)
+wet = [!immersed_inactive_node(i, j, k, cpu_grid, Center(), Center(), Center()) for i in 1:nx, j in 1:ny, k in 1:Nz]
 b = Field(Oceananigans.Models.buoyancy_operation(ocean.model))
 compute!(b)
 N² = Array(interior(compute!(Field(∂z(b)))))
-unstable = [(i, j, k) for i in 1:Nx, j in 1:Ny, k in 2:Nz if wet[i, j, k-1] && wet[i, j, k] && N²[i, j, k] < -1e-6]
+unstable = [(i, j, k) for i in 1:nx, j in 1:ny, k in 2:Nz if wet[i, j, k-1] && wet[i, j, k] && N²[i, j, k] < -1e-6]
 
 if isempty(unstable)
     @info "Initial state is gravitationally stable (no N² < -1e-6 s⁻² between wet cells)"
 else
-    @warn "$(length(unstable)) faces with N² < -1e-6 s⁻² in the initial state; the five most unstable (i, j, k):"
+    on_rank = arch isa Distributed ? " on rank $(arch.local_rank)" : ""
+    @warn "$(length(unstable)) faces with N² < -1e-6 s⁻² in the initial state$on_rank; the five most unstable (i, j, k):"
     for (i, j, k) in first(sort(unstable, by = c -> N²[c...]), 5)
         @warn @sprintf("   (%d, %d, %d)   N² = %.2e s⁻²", i, j, k, N²[i, j, k])
     end
@@ -405,7 +407,7 @@ simulation = Simulation(coupled_model; Δt, stop_time)
 # Restart files every `[checkpoint] interval_days` (0: none). A run whose output_dir already holds restart files
 # resumes from the latest one and appends to its output, so a preempted or requeued job continues where it stopped.
 checkpoint_days = get(get(config, "checkpoint", Dict()), "interval_days", 0)
-resuming = checkpoint_days > 0 && any(f -> startswith(f, "checkpoint_iteration") && endswith(f, ".jld2"), readdir(output_dir))
+resuming = checkpoint_days > 0 && any(f -> occursin(r"^checkpoint(_rank\d+)?_iteration\d+\.jld2$", f), readdir(output_dir))
 
 wall_time = Ref(time_ns())
 
