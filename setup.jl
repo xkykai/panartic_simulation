@@ -40,7 +40,7 @@ Nx, Ny = size(underlying_grid)[1:2]
 # needs ~55 GB of memory (the global file is read in full); the result is cached, so later runs are quick.
 # Regrid on a CPU copy of the grid: the whole file would otherwise go to the GPU (~28 GB, too much for 40 GB cards).
 # The cache does not depend on the architecture, so CPU and GPU runs share it.
-bathymetry = Metadatum(:bottom_height; dataset = GEBCO2026(), dir_kw...)
+bathymetry = Metadatum(:bottom_height; dataset = GEBCO2026(), gebco_kw...)
 bottom_height = regrid_bathymetry(on_architecture(CPU(), underlying_grid), bathymetry;
                                   minimum_depth = 15,
                                   interpolation_passes = 2,
