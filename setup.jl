@@ -21,7 +21,7 @@ gpus = get(config, "gpus", 1)
 started_by_mpiexec = any(haskey(ENV, v) for v in ("OMPI_COMM_WORLD_SIZE", "PMI_SIZE", "PMIX_RANK"))
 if gpus > 1 && !started_by_mpiexec
     julia = `$(Base.julia_cmd()) --threads=$(Threads.nthreads()) --project=$(Base.active_project())`
-    run(`$(MPI.mpiexec()) -n $gpus $julia $PROGRAM_FILE $ARGS`)
+    run(addenv(`$(MPI.mpiexec()) -n $gpus $julia $PROGRAM_FILE $ARGS`, "JULIA_CUDA_MEMORY_POOL" => "none"))
     exit()
 end
 

@@ -15,6 +15,5 @@
 set -e
 cd $SLURM_SUBMIT_DIR
 source ${MPI_ENV:-$HOME/env_nvhpc_26.5.sh}
-export JULIA_CUDA_MEMORY_POOL=none   # CUDA.jl's pool cannot be shared between processes, so MPI would stage through the host
 nvidia-smi -L
 julia +1.13 --threads=4 --project=. panarctic.jl ${1:-config.toml}   # starts one process per GPU

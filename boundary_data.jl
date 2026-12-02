@@ -34,10 +34,10 @@ boundary_data_path(dir, edge) = joinpath(dir, "glorys_$(edge)_boundary.jld2")
 """
     EdgeTimeSeries(atlantic, pacific, Ny, time_offset)
 
-GLORYS data on the two edge strips, indexed like a time series on the full grid: row `j` reads the Atlantic
-strip for `j ≤ boundary_rows` and the Pacific strip otherwise. Rows beyond the strips and the halo rows
-`j < 1` and `j > Ny` read the nearest strip row. `time_offset` (s) is added to the model time, because the
-strips count time from their own first day.
+GLORYS data on the two edge strips, indexed like a time series on a grid of `Ny` rows (one rank's rows on several
+GPUs): row `j` reads the Atlantic strip for `j ≤ boundary_rows` and the Pacific strip otherwise. Rows beyond the
+strips and the halo rows `j < 1` and `j > Ny` read the nearest strip row. `time_offset` (s) is added to the model
+time, because the strips count time from their own first day.
 """
 struct EdgeTimeSeries{A, P, FT}
     atlantic :: A

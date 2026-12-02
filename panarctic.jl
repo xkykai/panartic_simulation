@@ -296,7 +296,7 @@ set!(sea_ice.model, h = Metadatum(:sea_ice_thickness;     date = start_date, dat
 h = Array(interior(sea_ice.model.ice_thickness))
 ℵ = Array(interior(sea_ice.model.ice_concentration))
 @info @sprintf("GLORYS ice: %d / %d NaN cells; max h %.2f m, max ℵ %.3f",
-               count(isnan, h), count(isnan, ℵ), maximum(filter(!isnan, h)), maximum(filter(!isnan, ℵ)))
+               count(isnan, h), count(isnan, ℵ), maximum(filter(!isnan, h); init = 0), maximum(filter(!isnan, ℵ); init = 0))
 replace!(h, NaN => 0)
 replace!(ℵ, NaN => 0)
 clamp!(ℵ, 0, 1)
@@ -487,7 +487,14 @@ if checkpoint_days > 0
                                                             dir = output_dir, prefix = "checkpoint")
     # Oceananigans 0.116 restores some 2D state element by element, which the GPU forbids by default; allow it for
     # this one-time copy (a few arrays of ~60,000 values).
-    resuming && CUDA.@allowscalar set!(simulation; checkpoint = :latest)
+    if resuming && arch isa Distributed
+        # The latest iteration that every rank has a checkpoint for
+        own = Regex("^checkpoint_rank$(arch.local_rank)_iteration(\\d+)\\.jld2\$")
+        latest = maximum(f -> (m = match(own, f); isnothing(m) ? -1 : parse(Int, m[1])), readdir(output_dir))
+        CUDA.@allowscalar set!(simulation; iteration = MPI.Allreduce(latest, min, arch.communicator))
+    elseif resuming
+        CUDA.@allowscalar set!(simulation; checkpoint = :latest)
+    end
     @info resuming ? "Resuming from the latest checkpoint in $output_dir (day $(round(time(simulation) / days, digits = 2)))" :
                      "Checkpoints every $checkpoint_days days in $output_dir"
 end
