@@ -475,20 +475,7 @@ ocean.output_writers[:surface] = JLD2Writer(ocean.model, ocean_outputs;
 sea_ice.output_writers[:surface] = JLD2Writer(sea_ice.model, sea_ice_outputs;
                                               filename = sea_ice_surface_file,
                                               schedule = TimeInterval(output_interval),
-                                              with_halos = false,
                                               overwrite_files = !resuming)
-
-# The global grid, its land and the date of model time 0, for animate_sea_ice.jl. On several ranks each output file
-# holds the rows of one rank, in rank order from the Atlantic edge.
-using Oceananigans.DistributedComputations: reconstruct_global_grid, construct_global_array, @root
-using JLD2: jldsave
-global_grid = on_architecture(CPU(), reconstruct_global_grid(underlying_grid))
-global_bottom_height = construct_global_array(Array(interior(bottom_height, :, :, 1)), arch, (size(grid, 1), size(grid, 2), 1))
-@root jldsave(joinpath(output_dir, "arctic_grid.jld2");
-              λ = Array(global_grid.λᶜᶜᵃ[1:Nx, 1:Ny]), φ = Array(global_grid.φᶜᶜᵃ[1:Nx, 1:Ny]),
-              area = Array(global_grid.Azᶜᶜᵃ[1:Nx, 1:Ny]), bottom_height = Array(global_bottom_height),
-              x = (x₁, x₂), y = (y₁, y₂), radius = global_grid.radius,
-              central_longitude = domain_projection.central_longitude, time_origin = dates[1])
 
 sea_ice.output_writers[:fluxes] = JLD2Writer(sea_ice.model, flux_outputs;
                                              filename = joinpath(output_dir, "arctic_sea_ice_fluxes.jld2"),

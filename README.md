@@ -145,17 +145,3 @@ Earth Observatory for the land (~30 MB). A three-year movie takes about 20 minut
 a NumericalEarth release contains #974.
 Sea-ice parameters not in the config keep the defaults in `panarctic.jl` (`ice_parameter(...)`); any of them can be
 set in `[sea_ice]` (albedos in `[albedo]`).
-
-## Animation
-
-`animation/animate_sea_ice.jl` makes a movie of the daily sea ice concentration, model next to the OSI SAF climate
-data record (OSI-450-a) over NASA Blue Marble, with the OSI SAF 15% ice edge on the model and the ice extent of both:
-
-```bash
-julia +1.13 --project=animation -e 'using Pkg; Pkg.instantiate()'
-bash animation/download_observations.sh 2010-09-30 2012-10-02          # OSI SAF and Blue Marble, ~1 GB
-julia +1.13 --project=animation animation/animate_sea_ice.jl <output_dir> movie.mp4
-```
-
-It reads `arctic_grid.jld2` and the sea ice output that `panarctic.jl` writes to `output_dir`, one frame per
-snapshot, so the run needs daily output (`[output] interval_hours = 24`).
