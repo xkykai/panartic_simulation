@@ -15,7 +15,7 @@ end
 
 # The scale whose top cell is Δz_top thick
 function exponential_scale(Nz, depth, Δz_top)
-    Δz_top < depth / Nz || error("top_cell_m must be less than depth / Nz = $(depth / Nz) m")
+    0 < Δz_top < depth / Nz || error("top_cell_m must be between 0 and depth / Nz = $(depth / Nz) m")
     Δz(h) = depth * expm1(depth / Nz / h) / expm1(depth / h)
     h₁, h₂ = depth / 700, 1000depth
     for _ in 1:200
