@@ -1,0 +1,24 @@
+[deps]
+CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
+ClimaSeaIce = "6ba0ff68-24e6-4315-936c-2e99227c95a4"
+Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
+Downloads = "f43a241f-c20a-4ad4-852c-f6b1247861c6"
+FileIO = "5789e2e9-d7fb-5bc7-8068-2c6fae9b9549"
+ImageIO = "82e4d734-157c-48bb-816b-45c225c6df19"
+JLD2 = "033835bb-8acc-5ee8-8aae-3f567f8a3819"
+NCDatasets = "85f8d34a-cbdd-5861-8df4-14fed0d494ab"
+NumericalEarth = "904d977b-046a-4731-8b86-9235c0d1ef02"
+Oceananigans = "9e8cae18-63c1-5223-a75c-80ca9d6e9a09"
+Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
+TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
+
+[sources]
+# Same ClimaSeaIce commit as the run (../Project.toml), so the output files load with the same types.
+ClimaSeaIce = {rev = "e91d72258c0eda5f4f27cc6355eaff7310e1adbc", url = "https://github.com/CliMA/ClimaSeaIce.jl"}
+
+[compat]
+ClimaSeaIce = "=0.7.1"
+JLD2 = "=0.6.7"
+NumericalEarth = "=0.9.2"
+Oceananigans = "=0.116.1"
+julia = "1.13"
