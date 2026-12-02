@@ -42,7 +42,7 @@ end
 osisaf_file(date) = joinpath(osisaf_dir, "ice_conc_nh_ease2-250_cdr-v3p0_$(Dates.format(date, "yyyymmdd"))1200.nc")
 unit_vector(λ, φ) = [cosd(φ) * cosd(λ), cosd(φ) * sind(λ), sind(φ)]
 
-nearest = NCDataset(osisaf_file(first(dates))) do ds
+nearest = NCDataset(osisaf_file(dates[findfirst(isfile ∘ osisaf_file, dates)])) do ds
     tree = KDTree(reduce(hcat, vec(unit_vector.(ds["lon"][:, :], ds["lat"][:, :]))))
     first(nn(tree, reduce(hcat, vec(unit_vector.(λ, φ)))))
 end

@@ -139,4 +139,5 @@ bash animation/download_observations.sh 2010-09-30 2012-10-02          # OSI SAF
 julia +1.13 --project=animation animation/animate_sea_ice.jl <output_dir> movie.mp4
 ```
 
-It reads `arctic_grid.jld2` and the sea ice output that `panarctic.jl` writes to `output_dir`.
+It reads `arctic_grid.jld2` and the sea ice output that `panarctic.jl` writes to `output_dir`, one frame per
+snapshot, so the run needs daily output (`[output] interval_hours = 24`).
