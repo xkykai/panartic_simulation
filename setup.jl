@@ -58,7 +58,7 @@ underlying_grid = ConformalConicGrid(arch;
 # On one GPU, regrid on a CPU copy of the grid: the whole file would otherwise go to the GPU (~28 GB, too much for
 # 40 GB cards).
 # The cache does not depend on the architecture, so CPU and GPU runs share it.
-bathymetry = Metadatum(:bottom_height; dataset = GEBCO2026(), dir_kw...)
+bathymetry = Metadatum(:bottom_height; dataset = GEBCO2026(), gebco_kw...)
 bathymetry_grid = arch isa Distributed ? underlying_grid : on_architecture(CPU(), underlying_grid)
 bottom_height = regrid_bathymetry(bathymetry_grid, bathymetry;
                                   minimum_depth = 15,
