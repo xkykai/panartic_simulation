@@ -117,6 +117,7 @@ surface), `arctic_sea_ice_surface.jld2` (ice thickness, concentration, snow, ice
 | `albedo_formulations.jl` | the surface-type sea ice albedo (`[albedo] scheme = "surface_type"`) |
 | `jra55_read_fix.jl` | workaround for a NumericalEarth bug for runs that do not start on 1 January (from Nora's repo) |
 | `distributed_conformal_conic_grid.jl` | the grid on several GPUs (`ConformalConicGrid` on a `Distributed` architecture) |
+| `animation/` | the sea ice concentration movie, model against OSI SAF (see below) |
 | `prefetch_fix.jl` | [NumericalEarth.jl#974](https://github.com/NumericalEarth/NumericalEarth.jl/pull/974) (approved, not yet released), for `prefetch = true` |
 
 `[atmosphere] prefetch = true` loads the next JRA55 window in the background while the model runs
@@ -126,3 +127,16 @@ surface), `arctic_sea_ice_surface.jld2` (ice thickness, concentration, snow, ice
 a NumericalEarth release contains #974.
 Sea-ice parameters not in the config keep the defaults in `panarctic.jl` (`ice_parameter(...)`); any of them can be
 set in `[sea_ice]` (albedos in `[albedo]`).
+
+## Animation
+
+`animation/animate_sea_ice.jl` makes a movie of the daily sea ice concentration, model next to the OSI SAF climate
+data record (OSI-450-a) over NASA Blue Marble, with the OSI SAF 15% ice edge on the model and the ice extent of both:
+
+```bash
+julia +1.13 --project=animation -e 'using Pkg; Pkg.instantiate()'
+bash animation/download_observations.sh 2010-09-30 2012-10-02          # OSI SAF and Blue Marble, ~1 GB
+julia +1.13 --project=animation animation/animate_sea_ice.jl <output_dir> movie.mp4
+```
+
+It reads `arctic_grid.jld2` and the sea ice output that `panarctic.jl` writes to `output_dir`.
