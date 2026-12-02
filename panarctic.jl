@@ -79,7 +79,7 @@ centring = first(Array(Tᵉˣᵗ.times))   # time of a daily mean after 00:00 of
 
 boundary_dir   = config["boundary_data"]["dir"]
 boundary_start = DateTime(config["boundary_data"]["start_date"])
-strip_z = ExponentialDiscretization(Nz, -depth, 0; scale = depth/4)
+strip_z = vertical_discretization(config["grid"])
 strip(edge) = boundary_strip_grid(arch, edge; x = (x₁, x₂), y = (y₁, y₂), size = (Nx, Ny, Nz), z = strip_z, halo = (7, 7, 7))
 atlantic_strip, pacific_strip = strip(:atlantic), strip(:pacific)
 

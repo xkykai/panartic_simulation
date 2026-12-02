@@ -26,12 +26,11 @@ include("boundary_data.jl")
 
 # Same grid as setup.jl (extent, spacing, vertical levels)
 Nz      = config["grid"]["Nz"]
-depth   = config["grid"]["depth"] * meters
 spacing = config["grid"]["spacing_km"] * kilometers
 (x₁, x₂), (y₁, y₂) = domain_x, domain_y
 Nx      = round(Int, (x₂ - x₁) / spacing)
 Ny      = round(Int, (y₂ - y₁) / spacing)
-z       = ExponentialDiscretization(Nz, -depth, 0; scale = depth/4)
+z       = vertical_discretization(config["grid"])
 
 # Day n of the strips is 00:00 on start + (n-1) days; the run reads them from `[boundary_data] start_date`.
 start_date = DateTime(config["boundary_data"]["start_date"])
