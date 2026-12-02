@@ -4,7 +4,8 @@
 #   julia +1.13 --project=visualization visualization/movie.jl [config.toml]               # movie of the whole run
 #   julia +1.13 --project=visualization visualization/movie.jl [config.toml] 2010-10-15    # one still of that day
 #
-# Reads arctic_sea_ice_surface.jld2 in the config's output_dir and writes <output_dir>/movie/. Downloads what is missing into
+# Reads arctic_sea_ice_surface.jld2 (one file per rank on several GPUs) in the config's output_dir and writes
+# <output_dir>/movie/. Downloads what is missing into
 # `observations/` (or [visualization] observations_dir in the config): daily OSI SAF ice concentration (OSI-450-a, 1978–2020,
 # ~1 MB per day) and the 12 monthly Blue Marble images of NASA Earth Observatory for the land (~30 MB).
 #
@@ -30,24 +31,34 @@ fps        = 24
 
 # ## Model grid and output
 
-surface_file = joinpath(output_dir, "arctic_sea_ice_surface.jld2")
-grid = FieldTimeSeries(surface_file, "ℵ"; backend = OnDisk()).grid
-Nx, Ny, Nz = size(grid)
+# One file, or on several GPUs one per rank, each with a strip of rows along y in rank order
+rank_files = filter(f -> occursin(r"^arctic_sea_ice_surface_rank\d+\.jld2$", f), readdir(output_dir))
+surface_files = joinpath.(output_dir, isempty(rank_files) ? ["arctic_sea_ice_surface.jld2"] :
+                                      sort(rank_files; by = f -> parse(Int, match(r"(\d+)\.jld2$", f)[1])))
+grids = [FieldTimeSeries(f, "ℵ"; backend = OnDisk()).grid for f in surface_files]
+Nz = size(first(grids), 3)
 c = Center()
-land   = [immersed_inactive_node(i, j, Nz, grid, c, c, c) for i in 1:Nx, j in 1:Ny]
+on_cells(f) = reduce(hcat, [[f(i, j, grid) for i in 1:size(grid, 1), j in 1:size(grid, 2)] for grid in grids])
+land   = on_cells((i, j, grid) -> immersed_inactive_node(i, j, Nz, grid, c, c, c))
 ocean  = .!land
-area   = [Azᶜᶜᶜ(i, j, 1, grid) for i in 1:Nx, j in 1:Ny]
-lon    = [λnode(i, j, 1, grid, c, c, c) for i in 1:Nx, j in 1:Ny]
-lat    = [φnode(i, j, 1, grid, c, c, c) for i in 1:Nx, j in 1:Ny]
+area   = on_cells((i, j, grid) -> Azᶜᶜᶜ(i, j, 1, grid))
+lon    = on_cells((i, j, grid) -> λnode(i, j, 1, grid, c, c, c))
+lat    = on_cells((i, j, grid) -> φnode(i, j, 1, grid, c, c, c))
+Nx, Ny = size(land)
 
-file = jldopen(surface_file)
+files = jldopen.(surface_files)
+file = first(files)
 iterations = sort([k for k in keys(file["timeseries/t"]) if all(isdigit, k)]; by = k -> file["timeseries/t/$k"])
 t₀ = file["timeseries/t/$(first(iterations))"]   # the first snapshot is at noon on start_date
 record_of = Dict(start_date + Day(round(Int, (file["timeseries/t/$k"] - t₀) / 86400)) => k for k in iterations)
 
-without_halos(a) = (hx = (size(a, 1) - Nx) ÷ 2; hy = (size(a, 2) - Ny) ÷ 2; Float32.(a[hx+1:hx+Nx, hy+1:hy+Ny, 1]))
+function without_halos(a, grid)
+    nx, ny = size(grid, 1), size(grid, 2)
+    hx, hy = (size(a, 1) - nx) ÷ 2, (size(a, 2) - ny) ÷ 2
+    return Float32.(a[hx+1:hx+nx, hy+1:hy+ny, 1])
+end
 function model_concentration(day)
-    ℵ = without_halos(file["timeseries/ℵ/$(record_of[day])"])
+    ℵ = reduce(hcat, [without_halos(f["timeseries/ℵ/$(record_of[day])"], grid) for (f, grid) in zip(files, grids)])
     ℵ[land] .= NaN32
     return ℵ
 end
@@ -223,5 +234,5 @@ else
     path = joinpath(movie_dir, "sea_ice_concentration_" * Dates.format(still_day, "yyyy-mm-dd") * ".png")
     save(path, fig)
 end
-close(file)
+foreach(close, files)
 @info "Saved $path"
