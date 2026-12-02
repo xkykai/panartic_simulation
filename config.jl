@@ -24,5 +24,5 @@ sea_ice_surface_file = joinpath(output_dir, "arctic_sea_ice_surface.jld2")
 
 # Days of the boundary strips: day n is 00:00 on `[boundary_data] start_date` + (n-1) days, through the end of the run
 strip_start = DateTime(config["boundary_data"]["start_date"])
-run_days    = ceil(Int, config["time"]["stop_hours"] / 24) + Day(DateTime(config["time"]["start_date"]) - strip_start).value
-strip_dates = strip_start : Day(1) : strip_start + Day(max(run_days, 1))
+strip_days  = ceil(Int, config["time"]["stop_hours"] / 24) + Day(DateTime(config["time"]["start_date"]) - strip_start).value
+strip_dates = strip_start : Day(1) : strip_start + Day(max(strip_days, 1))

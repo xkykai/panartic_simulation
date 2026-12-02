@@ -36,7 +36,7 @@ cp config.toml my.toml                                       # edit the paths (a
 mkdir -p logs
 
 # 0. Optional: the GLORYS days for step 1, one request per month (much faster than step 1's daily downloads).
-#    PART=1/4 ... PART=4/4 splits it into 4 downloads that can run at the same time.
+#    PART=1/4 ... PART=4/4 splits it into 4 downloads that can run at the same time. Let it finish before step 1.
 julia +1.13 --project=. download_glorys.jl my.toml
 
 # 1. GLORYS strips along the two open edges (CPU). Both must finish before step 2.

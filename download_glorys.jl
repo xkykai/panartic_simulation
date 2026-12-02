@@ -24,6 +24,7 @@ daily_path(name, region, date) = metadata_path(Metadatum(name; date, region, dat
 
 function split_month(monthly, name, region, days)
     NCDataset(monthly) do source
+        packed = Dict(vname => Array(variable.var) for (vname, variable) in source)   # values as stored in the file
         for (n, date) in enumerate(days)
             source["time"][n] == date || error("$monthly: record $n is $(source["time"][n]), expected $date")
             path = daily_path(name, region, date)
@@ -31,11 +32,10 @@ function split_month(monthly, name, region, days)
                 foreach(((dim, len),) -> defDim(daily, dim, dim == "time" ? 1 : len), source.dim)
                 foreach(((key, value),) -> daily.attrib[key] = value, source.attrib)
                 for (vname, variable) in source
-                    packed = Array(variable.var)   # written back with the same scale_factor and add_offset
                     dims = dimnames(variable)
                     t = findfirst(==("time"), dims)
-                    out = defVar(daily, vname, eltype(packed), dims; attrib = copy(variable.attrib))
-                    out.var[:] = isnothing(t) ? packed : selectdim(packed, t, n:n)
+                    out = defVar(daily, vname, eltype(packed[vname]), dims; attrib = copy(variable.attrib))
+                    out.var[:] = isnothing(t) ? packed[vname] : selectdim(packed[vname], t, n:n)
                 end
             end
             mv("$path.part", path; force = true)
