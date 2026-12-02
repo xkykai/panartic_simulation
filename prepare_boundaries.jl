@@ -52,7 +52,7 @@ inpainting_kw(name) = isnothing(inpainting[name]) ? (;) : (; inpainting = inpain
 
 # One field of GLORYS on `strip` for `date`. The Pacific edge merges the two Bering Sea boxes by longitude.
 function strip_field(name, date, edge, strip)
-    kw = (; dataset, dir_kw...)
+    kw = (; dataset, glorys_kw...)
     regions = edge == :atlantic ? (atlantic_region,) : (bering_west_region, bering_east_region)
     metadata = [Metadatum(variables[name]; date, region, kw...) for region in regions]
     fields = [Field(md, strip; cache_inpainted_data = false, inpainting_kw(name)...) for md in metadata]
