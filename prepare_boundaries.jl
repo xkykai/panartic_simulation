@@ -32,11 +32,7 @@ Nx      = round(Int, (x₂ - x₁) / spacing)
 Ny      = round(Int, (y₂ - y₁) / spacing)
 z       = vertical_discretization(config["grid"])
 
-# Day n of the strips is 00:00 on start + (n-1) days; the run reads them from `[boundary_data] start_date`.
-start_date = DateTime(config["boundary_data"]["start_date"])
-run_days   = ceil(Int, config["time"]["stop_hours"] / 24) + Day(DateTime(config["time"]["start_date"]) - start_date).value
-dates      = start_date : Day(1) : start_date + Day(max(run_days, 1))
-times      = [Second(date - start_date).value for date in dates]
+times = [Second(date - strip_start).value for date in strip_dates]
 
 dir            = mkpath(config["boundary_data"]["dir"])
 keep_downloads = config["boundary_data"]["keep_downloads"]
@@ -93,13 +89,13 @@ day_written(path, n) = isfile(path) && jldopen(file -> haskey(file, "timeseries/
 edges = Tuple(Symbol.(split(isempty(get(ENV, "EDGES", "")) ? "atlantic,pacific" : ENV["EDGES"], ",")))
 all(in((:atlantic, :pacific)), edges) || error("EDGES must be atlantic, pacific or atlantic,pacific; got $(ENV["EDGES"])")
 
-day_range = haskey(ENV, "DAYS") ? (r = parse.(Int, split(ENV["DAYS"], ":")); r[1]:r[2]) : eachindex(dates)
+day_range = haskey(ENV, "DAYS") ? (r = parse.(Int, split(ENV["DAYS"], ":")); r[1]:r[2]) : eachindex(strip_dates)
 
 for edge in edges
     strip = boundary_strip_grid(CPU(), edge; x = (x₁, x₂), y = (y₁, y₂), size = (Nx, Ny, Nz), z, halo = (7, 7, 7))
     path  = boundary_data_path(dir, edge)
 
-    for (n, date) in enumerate(dates)
+    for (n, date) in enumerate(strip_dates)
         n in day_range || continue
         day_written(path, n) && continue
 
@@ -113,6 +109,6 @@ for edge in edges
             set!(fts, field, n)
         end
 
-        @info "GLORYS $edge boundary written for $date ($n of $(length(dates)))"
+        @info "GLORYS $edge boundary written for $date ($n of $(length(strip_dates)))"
     end
 end
