@@ -56,8 +56,9 @@ Without Slurm, the same commands are `EDGES=atlantic julia +1.13 --project=. pre
 
 Set these in your copy:
 
-- `[paths] data_dir`: where downloads are cached (default `""` is inside `~/.julia`; `glorys_dir` and `jra55_dir`
-  override it for those two), `output_dir`: model output, and `[boundary_data] dir`: the strips. Use scratch for all.
+- `[paths] data_dir`: where downloads are cached (default `""` is inside `~/.julia`; `glorys_dir`, `jra55_dir` and
+  `gebco_dir` override it for one dataset), `output_dir`: model output, and `[boundary_data] dir`: the strips. Use
+  scratch for all.
   For a `glorys_dir` shared between runs, set `[boundary_data] keep_downloads = true`.
 - `[time] start_date` and `stop_hours`, and `[boundary_data] start_date` (normally the same date). The strips cover
   exactly the config's period, so after changing dates or the grid (`spacing_km`, `Nz`), build new strips in a new
