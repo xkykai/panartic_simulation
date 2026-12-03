@@ -15,14 +15,15 @@ end
 
 # The scale whose top cell is Δz_top thick
 function exponential_scale(Nz, depth, Δz_top)
-    0 < Δz_top < depth / Nz || error("top_cell_m must be between 0 and depth / Nz = $(depth / Nz) m")
     Δz(h) = depth * expm1(depth / Nz / h) / expm1(depth / h)
     h₁, h₂ = depth / 700, 1000depth
     for _ in 1:200
         h = (h₁ + h₂) / 2
         Δz(h) < Δz_top ? (h₁ = h) : (h₂ = h)
     end
-    return (h₁ + h₂) / 2
+    h = (h₁ + h₂) / 2
+    Δz(h) ≈ Δz_top || error("no exponential grid with Nz = $Nz and depth = $depth m has a $Δz_top m top cell")
+    return h
 end
 
 # Polar stereographic (ConformalConicGrid, λ₀ = −40°). Open boundaries on the Atlantic (south) and Pacific (north) edges.

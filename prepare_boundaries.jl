@@ -21,7 +21,7 @@ using Oceananigans.BoundaryConditions: fill_halo_regions!
 using CopernicusMarine   # enables the GLORYS download extension
 using JLD2, Dates
 
-include("domain.jl")          # domain_x, domain_y, download boxes (shared with setup.jl)
+include("domain.jl")          # domain_x, domain_y, download boxes, vertical_discretization (shared with setup.jl)
 include("boundary_data.jl")
 
 # Same grid as setup.jl (extent, spacing, vertical levels)
