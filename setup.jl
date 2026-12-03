@@ -9,10 +9,27 @@ using Oceananigans.Architectures: on_architecture
 using NumericalEarth.DataWrangling: GEBCO2026, all_dates   # not exported by NumericalEarth
 using Dates, CUDA
 using CopernicusMarine   # enables the GLORYS download extension
+using MPI
+using Logging: ConsoleLogger, Warn, global_logger
 
 include("domain.jl")   # domain_x, domain_y, domain_projection, φ_south, vertical_discretization
+include("distributed_conformal_conic_grid.jl")
+
+# `gpus = R` splits the grid into R strips along y, one GPU (MPI rank) each, so every rank holds whole rows and the
+# open edges stay on the first and last rank. Started without mpiexec, the run starts itself on R ranks.
+gpus = get(config, "gpus", 1)
+started_by_mpiexec = any(haskey(ENV, v) for v in ("OMPI_COMM_WORLD_SIZE", "PMI_SIZE", "PMIX_RANK"))
+if gpus > 1 && !started_by_mpiexec
+    julia = `$(Base.julia_cmd()) --threads=$(Threads.nthreads()) --project=$(Base.active_project())`
+    run(addenv(`$(MPI.mpiexec()) -n $gpus $julia $PROGRAM_FILE $ARGS`, "JULIA_CUDA_MEMORY_POOL" => "none"))
+    exit()
+end
 
 arch = config["architecture"] == "GPU" ? GPU() : CPU()
+if gpus > 1
+    arch = Distributed(arch; partition = Partition(y = gpus))
+    arch.local_rank > 0 && global_logger(ConsoleLogger(stderr, Warn))
+end
 
 # ## Grid
 #
@@ -25,23 +42,25 @@ spacing = config["grid"]["spacing_km"] * kilometers
 z       = vertical_discretization(config["grid"]; mutable = true)
 
 (x₁, x₂), (y₁, y₂) = domain_x, domain_y
+Nx, Ny = round(Int, (x₂ - x₁) / spacing), round(Int, (y₂ - y₁) / spacing)
 underlying_grid = ConformalConicGrid(arch;
-                                     size               = (round(Int, (x₂ - x₁) / spacing), round(Int, (y₂ - y₁) / spacing), Nz),
+                                     size               = (Nx, Ny, Nz),
                                      x                  = (x₁, x₂),
                                      y                  = (y₁, y₂),
                                      domain_projection...,
                                      z,
                                      halo = (7, 7, 7))
 
-Nx, Ny = size(underlying_grid)[1:2]
-@info "Grid: $Nx × $Ny × $Nz, largest spacing $(spacing / 1e3) km"
+@info "Grid: $Nx × $Ny × $Nz, largest spacing $(spacing / 1e3) km, on $arch"
 
 # GEBCO 2026 (15″; includes IBCAO for the Arctic). First run downloads ~7.5 GB, and regridding a new grid
 # needs ~55 GB of memory (the global file is read in full); the result is cached, so later runs are quick.
-# Regrid on a CPU copy of the grid: the whole file would otherwise go to the GPU (~28 GB, too much for 40 GB cards).
+# On one GPU, regrid on a CPU copy of the grid: the whole file would otherwise go to the GPU (~28 GB, too much for
+# 40 GB cards).
 # The cache does not depend on the architecture, so CPU and GPU runs share it.
 bathymetry = Metadatum(:bottom_height; dataset = GEBCO2026(), gebco_kw...)
-bottom_height = regrid_bathymetry(on_architecture(CPU(), underlying_grid), bathymetry;
+bathymetry_grid = arch isa Distributed ? underlying_grid : on_architecture(CPU(), underlying_grid)
+bottom_height = regrid_bathymetry(bathymetry_grid, bathymetry;
                                   minimum_depth = 15,
                                   interpolation_passes = 2,
                                   major_basins = 1)

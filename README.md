@@ -47,12 +47,18 @@ First edit the partition and account in `slurm/*.sbatch` (and `--gres` if your c
 Without Slurm, the same commands are `EDGES=atlantic julia +1.13 --project=. prepare_boundaries.jl my.toml` and
 `julia +1.13 --threads=4 --project=. panarctic.jl my.toml`.
 
+**Several GPUs.** With `gpus = R` in the config, `panarctic.jl` starts itself on R MPI ranks and splits the grid into R
+strips along y, one GPU each (`sbatch slurm/run_8gpu.sbatch my.toml` for the 8 GPUs of one node). This needs a
+CUDA-aware MPI: `LocalPreferences.toml` selects MPItrampoline, and the script sources `MPI_ENV` to point it at your MPI
+library. Each rank writes its own output files (`*_rank0.jld2`, ...).
+
 ## Configs
 
 | file | grid | levels | time step | period |
 |---|---|---|---|---|
 | `config.toml` | 9 km (1/12°), 766 × 756 | 50 | 3 min | 30 days from 2010-10-01 |
 | `config_oct2010_9km_nz100.toml` | 9 km (1/12°), 766 × 756 | 100 | 3 min | 30 days from 2010-10-01 |
+| `config_oct2010_2yr_9km_nz100_8gpu.toml` | 9 km (1/12°), 766 × 756, 8 GPUs | 100 (1.5 m top cell, 5500 m) | 6 min | 2 years from 2010-10-01 |
 
 Set these in your copy:
 
@@ -128,6 +134,7 @@ Earth Observatory for the land (~30 MB). A three-year movie takes about 20 minut
 | `prepare_boundaries.jl`, `boundary_data.jl` | writing and reading the GLORYS strips along the open edges |
 | `albedo_formulations.jl` | the surface-type sea ice albedo (`[albedo] scheme = "surface_type"`) |
 | `jra55_read_fix.jl` | workaround for a NumericalEarth bug for runs that do not start on 1 January (from Nora's repo) |
+| `distributed_conformal_conic_grid.jl` | the grid on several GPUs (`ConformalConicGrid` on a `Distributed` architecture) |
 | `visualization/movie.jl` | the movie of sea-ice concentration against OSI SAF (own environment in `visualization/`) |
 | `prefetch_fix.jl` | [NumericalEarth.jl#974](https://github.com/NumericalEarth/NumericalEarth.jl/pull/974) (approved, not yet released), for `prefetch = true` |
 

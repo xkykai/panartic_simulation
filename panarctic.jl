@@ -80,12 +80,12 @@ centring = first(Array(Tᵉˣᵗ.times))   # time of a daily mean after 00:00 of
 boundary_dir   = config["boundary_data"]["dir"]
 boundary_start = DateTime(config["boundary_data"]["start_date"])
 strip_z = vertical_discretization(config["grid"])
-strip(edge) = boundary_strip_grid(arch, edge; x = (x₁, x₂), y = (y₁, y₂), size = (Nx, Ny, Nz), z = strip_z, halo = (7, 7, 7))
+strip(edge) = boundary_strip_grid(child_architecture(arch), edge; x = (x₁, x₂), y = (y₁, y₂), size = (Nx, Ny, Nz), z = strip_z, halo = (7, 7, 7))
 atlantic_strip, pacific_strip = strip(:atlantic), strip(:pacific)
 
 # Strip time = model time + offset: the strips count from 00:00 on boundary_start, with day n at (n-1) days.
 time_offset = Second(dates[1] - boundary_start).value - centring
-edge_series(name) = EdgeTimeSeries(boundary_dir, name, atlantic_strip, pacific_strip, Ny; time_offset)
+edge_series(name) = EdgeTimeSeries(boundary_dir, name, atlantic_strip, pacific_strip, size(grid, 2); time_offset)
 
 Tᵉˣᵗ, Sᵉˣᵗ, ηᵉˣᵗ = edge_series("T"), edge_series("S"), edge_series("η")
 uᶠ = FaceAverage{1}(edge_series("u"))
@@ -296,7 +296,7 @@ set!(sea_ice.model, h = Metadatum(:sea_ice_thickness;     date = start_date, dat
 h = Array(interior(sea_ice.model.ice_thickness))
 ℵ = Array(interior(sea_ice.model.ice_concentration))
 @info @sprintf("GLORYS ice: %d / %d NaN cells; max h %.2f m, max ℵ %.3f",
-               count(isnan, h), count(isnan, ℵ), maximum(filter(!isnan, h)), maximum(filter(!isnan, ℵ)))
+               count(isnan, h), count(isnan, ℵ), maximum(filter(!isnan, h); init = 0), maximum(filter(!isnan, ℵ); init = 0))
 replace!(h, NaN => 0)
 replace!(ℵ, NaN => 0)
 clamp!(ℵ, 0, 1)
@@ -313,16 +313,18 @@ fill_halo_regions!(sea_ice.model.ice_concentration)
 # Warn about unstable stratification (N² < -1e-6 s⁻² between wet cells) in the initial state.
 
 cpu_grid = Oceananigans.Architectures.on_architecture(CPU(), grid)
-wet = [!immersed_inactive_node(i, j, k, cpu_grid, Center(), Center(), Center()) for i in 1:Nx, j in 1:Ny, k in 1:Nz]
+nx, ny, _ = size(grid)
+wet = [!immersed_inactive_node(i, j, k, cpu_grid, Center(), Center(), Center()) for i in 1:nx, j in 1:ny, k in 1:Nz]
 b = Field(Oceananigans.Models.buoyancy_operation(ocean.model))
 compute!(b)
 N² = Array(interior(compute!(Field(∂z(b)))))
-unstable = [(i, j, k) for i in 1:Nx, j in 1:Ny, k in 2:Nz if wet[i, j, k-1] && wet[i, j, k] && N²[i, j, k] < -1e-6]
+unstable = [(i, j, k) for i in 1:nx, j in 1:ny, k in 2:Nz if wet[i, j, k-1] && wet[i, j, k] && N²[i, j, k] < -1e-6]
 
 if isempty(unstable)
     @info "Initial state is gravitationally stable (no N² < -1e-6 s⁻² between wet cells)"
 else
-    @warn "$(length(unstable)) faces with N² < -1e-6 s⁻² in the initial state; the five most unstable (i, j, k):"
+    on_rank = arch isa Distributed ? " on rank $(arch.local_rank)" : ""
+    @warn "$(length(unstable)) faces with N² < -1e-6 s⁻² in the initial state$on_rank; the five most unstable (i, j, k):"
     for (i, j, k) in first(sort(unstable, by = c -> N²[c...]), 5)
         @warn @sprintf("   (%d, %d, %d)   N² = %.2e s⁻²", i, j, k, N²[i, j, k])
     end
@@ -405,7 +407,7 @@ simulation = Simulation(coupled_model; Δt, stop_time)
 # Restart files every `[checkpoint] interval_days` (0: none). A run whose output_dir already holds restart files
 # resumes from the latest one and appends to its output, so a preempted or requeued job continues where it stopped.
 checkpoint_days = get(get(config, "checkpoint", Dict()), "interval_days", 0)
-resuming = checkpoint_days > 0 && any(f -> startswith(f, "checkpoint_iteration") && endswith(f, ".jld2"), readdir(output_dir))
+resuming = checkpoint_days > 0 && any(f -> occursin(r"^checkpoint(_rank\d+)?_iteration\d+\.jld2$", f), readdir(output_dir))
 
 wall_time = Ref(time_ns())
 
@@ -485,7 +487,14 @@ if checkpoint_days > 0
                                                             dir = output_dir, prefix = "checkpoint")
     # Oceananigans 0.116 restores some 2D state element by element, which the GPU forbids by default; allow it for
     # this one-time copy (a few arrays of ~60,000 values).
-    resuming && CUDA.@allowscalar set!(simulation; checkpoint = :latest)
+    if resuming && arch isa Distributed
+        # The latest iteration that every rank has a checkpoint for
+        own = Regex("^checkpoint_rank$(arch.local_rank)_iteration(\\d+)\\.jld2\$")
+        latest = maximum(f -> (m = match(own, f); isnothing(m) ? -1 : parse(Int, m[1])), readdir(output_dir))
+        CUDA.@allowscalar set!(simulation; iteration = MPI.Allreduce(latest, min, arch.communicator))
+    elseif resuming
+        CUDA.@allowscalar set!(simulation; checkpoint = :latest)
+    end
     @info resuming ? "Resuming from the latest checkpoint in $output_dir (day $(round(time(simulation) / days, digits = 2)))" :
                      "Checkpoints every $checkpoint_days days in $output_dir"
 end

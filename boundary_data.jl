@@ -34,10 +34,10 @@ boundary_data_path(dir, edge) = joinpath(dir, "glorys_$(edge)_boundary.jld2")
 """
     EdgeTimeSeries(atlantic, pacific, Ny, time_offset)
 
-GLORYS data on the two edge strips, indexed like a time series on the full grid: row `j` reads the Atlantic
-strip for `j ≤ boundary_rows` and the Pacific strip otherwise. Rows beyond the strips and the halo rows
-`j < 1` and `j > Ny` read the nearest strip row. `time_offset` (s) is added to the model time, because the
-strips count time from their own first day.
+GLORYS data on the two edge strips, indexed like a time series on a grid of `Ny` rows (one rank's rows on several
+GPUs): row `j` reads the Atlantic strip for `j ≤ boundary_rows` and the Pacific strip otherwise. Rows beyond the
+strips and the halo rows `j < 1` and `j > Ny` read the nearest strip row. `time_offset` (s) is added to the model
+time, because the strips count time from their own first day.
 """
 struct EdgeTimeSeries{A, P, FT}
     atlantic :: A
@@ -71,6 +71,7 @@ Read the time series `name` written by `prepare_boundaries.jl` to `dir`, keeping
 `time_indices_in_memory` days in memory on the strips' architecture.
 """
 function EdgeTimeSeries(dir, name, atlantic_grid, pacific_grid, Ny; time_offset = 0, time_indices_in_memory = 4)
+    Ny > boundary_rows || error("each rank needs more than $boundary_rows rows of the grid, found $Ny")
     paths = (boundary_data_path(dir, :atlantic), boundary_data_path(dir, :pacific))
     Nt = minimum(path -> jldopen(file -> length(keys(file["timeseries/t"])), path), paths)
     backend = InMemory(min(time_indices_in_memory, Nt))
