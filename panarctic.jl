@@ -38,11 +38,11 @@ albedo_offset   = get(switches, "albedo_offset", 0.0)      # added to the ice an
 
 # T and S need full inpainting: capped inpainting leaves gaps in deep basins (Baffin Bay overturning, #2).
 initial_dates = start_date:Day(1):start_date
-Tᵉˣᵗ = FieldTimeSeries(Metadata(:temperature;  dates = initial_dates, dataset, region, dir_kw...), grid, time_indices_in_memory=1)
-Sᵉˣᵗ = FieldTimeSeries(Metadata(:salinity;     dates = initial_dates, dataset, region, dir_kw...), grid, time_indices_in_memory=1)
-uᵉˣᵗ = FieldTimeSeries(Metadata(:u_velocity;   dates = initial_dates, dataset, region, dir_kw...), grid, inpainting=100, time_indices_in_memory=1)
-vᵉˣᵗ = FieldTimeSeries(Metadata(:v_velocity;   dates = initial_dates, dataset, region, dir_kw...), grid, inpainting=100, time_indices_in_memory=1)
-ηᵉˣᵗ = FieldTimeSeries(Metadata(:free_surface; dates = initial_dates, dataset, region, dir_kw...), grid, inpainting=100, time_indices_in_memory=1)
+Tᵉˣᵗ = FieldTimeSeries(Metadata(:temperature;  dates = initial_dates, dataset, region, glorys_kw...), grid, time_indices_in_memory=1)
+Sᵉˣᵗ = FieldTimeSeries(Metadata(:salinity;     dates = initial_dates, dataset, region, glorys_kw...), grid, time_indices_in_memory=1)
+uᵉˣᵗ = FieldTimeSeries(Metadata(:u_velocity;   dates = initial_dates, dataset, region, glorys_kw...), grid, inpainting=100, time_indices_in_memory=1)
+vᵉˣᵗ = FieldTimeSeries(Metadata(:v_velocity;   dates = initial_dates, dataset, region, glorys_kw...), grid, inpainting=100, time_indices_in_memory=1)
+ηᵉˣᵗ = FieldTimeSeries(Metadata(:free_surface; dates = initial_dates, dataset, region, glorys_kw...), grid, inpainting=100, time_indices_in_memory=1)
 
 # Rotate GLORYS velocities from east/north into the grid frame.
 
@@ -288,8 +288,8 @@ atmosphere_sea_ice_fluxes = SimilarityTheoryFluxes(float_type;
 # since Oceananigans 0.116 (#6316) it treats velocities as east/north on immersed curvilinear grids too.
 set!(ocean.model, T = T₀, S = S₀, u = u₀, v = v₀, η = η₀, intrinsic_velocities = true)
 
-set!(sea_ice.model, h = Metadatum(:sea_ice_thickness;     date = start_date, dataset, region, dir_kw...),
-                    ℵ = Metadatum(:sea_ice_concentration; date = start_date, dataset, region, dir_kw...))
+set!(sea_ice.model, h = Metadatum(:sea_ice_thickness;     date = start_date, dataset, region, glorys_kw...),
+                    ℵ = Metadatum(:sea_ice_concentration; date = start_date, dataset, region, glorys_kw...))
 
 # GLORYS sea-ice fields are NaN on land and open water; after interpolation make them consistent:
 # concentration in [0, 1], and thickness and concentration either both zero or both positive.
@@ -381,10 +381,10 @@ jra55_window = get(config["atmosphere"], "time_indices_in_memory", max(10, ceil(
 prefetch = get(config["atmosphere"], "prefetch", false)
 prefetch && include("prefetch_fix.jl")
 @info "JRA55 prefetch: $prefetch (Julia threads: $(Threads.nthreads()))"
-atmosphere = JRA55PrescribedAtmosphere(arch; jra55..., dir_kw..., time_indices_in_memory = jra55_window, prefetch)
-radiation  = JRA55PrescribedRadiation(arch; jra55..., sea_ice_surface, ocean_surface, dir_kw..., time_indices_in_memory = jra55_window, prefetch)
+atmosphere = JRA55PrescribedAtmosphere(arch; jra55..., jra55_kw..., time_indices_in_memory = jra55_window, prefetch)
+radiation  = JRA55PrescribedRadiation(arch; jra55..., sea_ice_surface, ocean_surface, jra55_kw..., time_indices_in_memory = jra55_window, prefetch)
 # `[switches] rivers = false` leaves out the JRA55 river runoff (land component); default true (unchanged).
-land          = get(switches, "rivers", true) ? JRA55PrescribedLand(grid; jra55..., dir_kw..., prefetch) : nothing
+land          = get(switches, "rivers", true) ? JRA55PrescribedLand(grid; jra55..., jra55_kw..., prefetch) : nothing
 
 for component in filter(!isnothing, (atmosphere, radiation, land))
     component.clock.time = start_time
