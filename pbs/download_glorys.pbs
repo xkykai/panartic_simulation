@@ -1,0 +1,15 @@
+#!/bin/bash
+#PBS -N download_glorys
+#PBS -A UCIT0011
+#PBS -q develop
+#PBS -l walltime=06:00:00
+#PBS -l select=1:ncpus=2:mem=16GB
+#PBS -j oe
+#PBS -o logs/
+# GLORYS for the strips, a month per request (download_glorys.jl). From the repo root, 4 parts at once:
+#   for p in 1 2 3 4; do qsub -v CONFIG=my.toml,PART=$p/4 pbs/download_glorys.pbs; done
+# ~/.copernicus_env exports COPERNICUSMARINE_SERVICE_USERNAME and _PASSWORD.
+cd $PBS_O_WORKDIR
+source pbs/derecho_env.sh
+source ~/.copernicus_env
+PART=${PART:-1/1} $JULIA_CMD --project=. download_glorys.jl $CONFIG

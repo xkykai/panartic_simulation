@@ -43,6 +43,14 @@ function split_month(monthly, name, region, days)
     end
 end
 
+# The initial state: the whole region on the start date
+if part == 1
+    initial_date = DateTime(config["time"]["start_date"])
+    initial_region = BoundingBox(longitude = (-180, 180), latitude = (φ_south, 90))
+    foreach(name -> Downloads.download(Metadata(name; dates = initial_date:Day(1):initial_date, dataset,
+                                                 region = initial_region, glorys_kw...)), variables)
+end
+
 for (name, region, days) in requests[part:parts:end]
     all(date -> isfile(daily_path(name, region, date)), days) && continue
     tmp = mktempdir(mkpath(dirname(daily_path(name, region, first(days)))))
