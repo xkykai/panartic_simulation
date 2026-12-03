@@ -10,7 +10,7 @@ using NumericalEarth.DataWrangling: GEBCO2026, all_dates   # not exported by Num
 using Dates, CUDA
 using CopernicusMarine   # enables the GLORYS download extension
 
-include("domain.jl")   # domain_x, domain_y, domain_projection, φ_south
+include("domain.jl")   # domain_x, domain_y, domain_projection, φ_south, vertical_discretization
 
 arch = config["architecture"] == "GPU" ? GPU() : CPU()
 
@@ -21,9 +21,8 @@ arch = config["architecture"] == "GPU" ? GPU() : CPU()
 # spacing (at the pole; cells shrink ~15% toward the Atlantic edge).
 
 Nz      = config["grid"]["Nz"]
-depth   = config["grid"]["depth"] * meters
 spacing = config["grid"]["spacing_km"] * kilometers
-z       = ExponentialDiscretization(Nz, -depth, 0; scale = depth/4, mutable = true)
+z       = vertical_discretization(config["grid"]; mutable = true)
 
 (x₁, x₂), (y₁, y₂) = domain_x, domain_y
 underlying_grid = ConformalConicGrid(arch;

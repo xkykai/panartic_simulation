@@ -1,8 +1,30 @@
-# The model domain: its map projection and extent (independent of the grid spacing), and the GLORYS download boxes
-# along the two open edges. Included by setup.jl (the model grid) and prepare_boundaries.jl (the boundary strips),
-# so that both always use the same grid. Same layout as domain.jl in Nora Loose's PanArcticShenanigans.
+# The model domain: its map projection and extent (independent of the grid spacing), its vertical levels, and the
+# GLORYS download boxes along the two open edges. Included by setup.jl (the model grid) and prepare_boundaries.jl
+# (the boundary strips), so that both always use the same grid. Same layout as domain.jl in Nora Loose's
+# PanArcticShenanigans.
 
 using NumericalEarth: BoundingBox
+using Oceananigans: ExponentialDiscretization
+
+# Exponentially stretched levels from `[grid]`: the top cell is `top_cell_m` thick if given, else scale = depth / 4.
+function vertical_discretization(grid_config; mutable = false)
+    Nz, depth = grid_config["Nz"], grid_config["depth"]
+    scale = haskey(grid_config, "top_cell_m") ? exponential_scale(Nz, depth, grid_config["top_cell_m"]) : depth / 4
+    return ExponentialDiscretization(Nz, -depth, 0; scale, mutable)
+end
+
+# The scale whose top cell is Δz_top thick
+function exponential_scale(Nz, depth, Δz_top)
+    Δz(h) = depth * expm1(depth / Nz / h) / expm1(depth / h)
+    h₁, h₂ = depth / 700, 1000depth
+    for _ in 1:200
+        h = (h₁ + h₂) / 2
+        Δz(h) < Δz_top ? (h₁ = h) : (h₂ = h)
+    end
+    h = (h₁ + h₂) / 2
+    Δz(h) ≈ Δz_top || error("no exponential grid with Nz = $Nz and depth = $depth m has a $Δz_top m top cell")
+    return h
+end
 
 # Polar stereographic (ConformalConicGrid, λ₀ = −40°). Open boundaries on the Atlantic (south) and Pacific (north) edges.
 const domain_projection = (central_longitude  = -40,   # λ₀: mid-Atlantic

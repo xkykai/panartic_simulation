@@ -60,8 +60,9 @@ Set these in your copy:
   `gebco_dir` override it for one dataset), `output_dir`: model output, and `[boundary_data] dir`: the strips. Use
   scratch for all.
   For a `glorys_dir` shared between runs, set `[boundary_data] keep_downloads = true`.
+- `[grid] top_cell_m`: thickness of the top cell; without it the levels are stretched with scale `depth / 4`.
 - `[time] start_date` and `stop_hours`, and `[boundary_data] start_date` (normally the same date). The strips cover
-  exactly the config's period, so after changing dates or the grid (`spacing_km`, `Nz`), build new strips in a new
+  exactly the config's period, so after changing dates or the grid (`spacing_km`, `Nz`, `depth`, `top_cell_m`), build new strips in a new
   `[boundary_data] dir`. The period must lie within GLORYS and JRA55.
 
 ## A three-year run

@@ -11,7 +11,7 @@ architecture = "GPU"   # "GPU" or "CPU"
 
 [grid]
 spacing_km = 9      # largest horizontal grid spacing [km] (at the pole; ~15% finer near the Atlantic edge); 9 km = 1/12°
-Nz         = 100    # vertical levels (exponential stretching; top layer ~12 m)
+Nz         = 100    # vertical levels (exponential stretching; top layer ~4 m)
 depth      = 5000   # maximum depth (m)
 
 [time]
