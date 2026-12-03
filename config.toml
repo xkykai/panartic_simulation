@@ -24,9 +24,10 @@ jra55 = "multi_year"   # "multi_year": JRA55 for the run's own dates; "repeat_ye
 prefetch = true        # read the next JRA55 window in the background (NumericalEarth.jl#890); run julia with --threads=4
 
 [paths]
-glorys_dir = "~/glorys_data"                # GLORYS downloads (tens of GB), reused across runs
-jra55_dir  = "~/jra55_data"                 # JRA55 downloads
-gebco_dir  = "~/gebco_data"                 # GEBCO bathymetry
+data_dir   = ""                             # downloads (GLORYS, JRA55, GEBCO; tens of GB); "" = inside ~/.julia. Set a scratch path
+glorys_dir = ""                             # GLORYS downloads only, e.g. "~/GLORYS_data" to reuse them across runs; "" = data_dir
+jra55_dir  = ""                             # JRA55 downloads only; "" = data_dir
+gebco_dir  = ""                             # GEBCO bathymetry only; "" = data_dir
 output_dir = "output/oct2010_9km_nz50"      # relative to where you run; large, use scratch
 
 [boundaries]
