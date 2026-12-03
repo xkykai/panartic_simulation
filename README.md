@@ -35,6 +35,10 @@ julia +1.13 --project=. -e 'using Pkg; Pkg.instantiate()'   # once (needs GitHub
 cp config.toml my.toml                                       # edit the paths (and dates) in my.toml
 mkdir -p logs
 
+# 0. Optional: the GLORYS days for step 1, one request per month (much faster than step 1's daily downloads).
+#    PART=1/4 ... PART=4/4 splits it into 4 downloads that can run at the same time. Let it finish before step 1.
+julia +1.13 --project=. download_glorys.jl my.toml
+
 # 1. GLORYS strips along the two open edges (CPU). Both must finish before step 2.
 sbatch slurm/prepare_boundaries.sbatch atlantic my.toml
 sbatch slurm/prepare_boundaries.sbatch pacific  my.toml
@@ -132,6 +136,7 @@ Earth Observatory for the land (~30 MB). A three-year movie takes about 20 minut
 | `panarctic.jl` | the run: ocean, sea ice, forcing, open boundaries, output |
 | `setup.jl`, `config.jl`, `domain.jl` | config, grid, bathymetry, GLORYS dates; the domain (shared with `prepare_boundaries.jl`) |
 | `prepare_boundaries.jl`, `boundary_data.jl` | writing and reading the GLORYS strips along the open edges |
+| `download_glorys.jl` | the GLORYS days for the strips, downloaded a month at a time |
 | `albedo_formulations.jl` | the surface-type sea ice albedo (`[albedo] scheme = "surface_type"`) |
 | `jra55_read_fix.jl` | workaround for a NumericalEarth bug for runs that do not start on 1 January (from Nora's repo) |
 | `distributed_conformal_conic_grid.jl` | the grid on several GPUs (`ConformalConicGrid` on a `Distributed` architecture) |
