@@ -5,7 +5,7 @@
 #
 # Without a config file argument, both read this file. For your own settings, copy it and pass the copy.
 # This one: 1/12 degree (9 km), 100 levels as in the 1/12° OMIP configuration of NumericalEarth.jl#59 (5500 m, 1.5 m
-# top cell), 2 years from 1 October 2010, default (uncalibrated) parameters, on 2 A100s of Derecho (pbs/run_2gpu.pbs).
+# top cell), 2 years from 1 October 2010, default (uncalibrated) parameters, on 2 A100s of Derecho (pbs/run.pbs).
 
 architecture = "GPU"   # "GPU" or "CPU"
 gpus = 2

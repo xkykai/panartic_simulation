@@ -1,0 +1,20 @@
+#!/bin/bash
+#PBS -N panarctic
+#PBS -A UCIT0011
+#PBS -q main
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=32:mpiprocs=2:ngpus=2:mem=240GB
+#PBS -j oe
+#PBS -o logs/
+# The run, one MPI rank per GPU; mpiprocs and ngpus must equal `gpus` in the config. From the repo root:
+#   qsub -v CONFIG=my.toml pbs/run.pbs                                                    # 2 GPUs
+#   qsub -l select=1:ncpus=16:mpiprocs=1:ngpus=1:mem=120GB -v CONFIG=my.toml pbs/run.pbs  # 1 GPU
+# A resubmitted job continues from the latest checkpoint, so longer runs are chained:
+#   qsub -W depend=afterany:<previous job id> -v CONFIG=my.toml pbs/run.pbs
+cd $PBS_O_WORKDIR
+source pbs/derecho_env.sh
+source ~/API_keys.sh
+nvidia-smi -L
+ranks=$(wc -l < $PBS_NODEFILE)
+mpiexec -n $ranks -ppn $ranks --cpu-bind depth --depth 16 set_gpu_rank \
+    stdbuf -oL -eL $JULIA_CMD --threads=4 --project=. panarctic.jl $CONFIG
