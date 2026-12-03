@@ -6,6 +6,7 @@
 include("setup.jl")
 
 include("jra55_read_fix.jl")   # workaround: JRA55 records that wrap around (NumericalEarth bug)
+include("sea_ice_stress_fix.jl")   # workaround: open boundary conditions on the sea-ice copy of the ocean velocities (ClimaSeaIce bug)
 
 using Oceananigans.BoundaryConditions: ObliqueRadiation, TracerReservoir, GravityWaveRadiationBoundaryCondition, NormalFlowBoundaryCondition
 using Oceananigans.Operators: Δzᶠᶜᶜ, Δzᶜᶠᶜ, intrinsic_vector
