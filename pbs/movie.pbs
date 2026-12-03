@@ -1,9 +1,9 @@
 #!/bin/bash
 #PBS -N movie
 #PBS -A UCIT0011
-#PBS -q develop
+#PBS -q main
 #PBS -l walltime=02:00:00
-#PBS -l select=1:ncpus=4:mem=32GB
+#PBS -l select=1:ncpus=128:mem=235GB
 #PBS -j oe
 #PBS -o logs/
 # visualization/movie.jl: the movie, or with DAY one still of that day. From the repo root:

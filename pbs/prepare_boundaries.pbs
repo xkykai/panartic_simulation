@@ -1,15 +1,17 @@
 #!/bin/bash
 #PBS -N prepare_boundaries
 #PBS -A UCIT0011
-#PBS -q develop
-#PBS -l walltime=06:00:00
-#PBS -l select=1:ncpus=2:mem=24GB
+#PBS -q main
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=128:mem=235GB
 #PBS -j oe
 #PBS -o logs/
-# GLORYS strips for one edge. From the repo root, one job per edge; resubmit until the log reaches the last day:
-#   qsub -v CONFIG=my.toml,EDGE=atlantic pbs/prepare_boundaries.pbs
-#   qsub -v CONFIG=my.toml,EDGE=pacific  pbs/prepare_boundaries.pbs
+# GLORYS strips for both edges at once. From the repo root; resubmit until both logs reach the last day:
+#   qsub -v CONFIG=my.toml pbs/prepare_boundaries.pbs
 cd $PBS_O_WORKDIR
 source pbs/derecho_env.sh
-source ~/.copernicus_env
-EDGES=$EDGE $JULIA_CMD --project=. prepare_boundaries.jl $CONFIG
+source ~/API_keys.sh
+for edge in atlantic pacific; do
+    EDGES=$edge $JULIA_CMD --project=. prepare_boundaries.jl $CONFIG > logs/strips_$edge.log 2>&1 &
+done
+wait
