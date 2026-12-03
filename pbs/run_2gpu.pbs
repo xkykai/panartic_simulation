@@ -13,6 +13,7 @@
 # A short test fits in the develop queue: add -q develop -l walltime=06:00:00.
 cd $PBS_O_WORKDIR
 source pbs/derecho_env.sh
+source ~/API_keys.sh
 nvidia-smi -L
 mpiexec -n 2 -ppn 2 --cpu-bind depth --depth 16 set_gpu_rank \
     stdbuf -oL -eL $JULIA_CMD --threads=4 --project=. panarctic.jl $CONFIG

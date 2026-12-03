@@ -48,7 +48,8 @@ if part == 1
     initial_date = DateTime(config["time"]["start_date"])
     initial_region = BoundingBox(longitude = (-180, 180), latitude = (φ_south, 90))
     foreach(name -> Downloads.download(Metadata(name; dates = initial_date:Day(1):initial_date, dataset,
-                                                 region = initial_region, glorys_kw...)), variables)
+                                                 region = initial_region, glorys_kw...)),
+            (variables..., :sea_ice_thickness, :sea_ice_concentration))
 end
 
 for (name, region, days) in requests[part:parts:end]
