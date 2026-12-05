@@ -35,7 +35,11 @@ fps        = 24
 rank_files = filter(f -> occursin(r"^arctic_sea_ice_surface_rank\d+\.jld2$", f), readdir(output_dir))
 surface_files = joinpath.(output_dir, isempty(rank_files) ? ["arctic_sea_ice_surface.jld2"] :
                                       sort(rank_files; by = f -> parse(Int, match(r"(\d+)\.jld2$", f)[1])))
-grids = [FieldTimeSeries(f, "ℵ"; backend = OnDisk()).grid for f in surface_files]
+# Per-rank grids hold the run's MPI communicator, unreadable under another MPI library; the movie needs none
+const MPI = Oceananigans.DistributedComputations.MPI
+JLD2.rconvert(::Type{MPI.Comm}, ::NamedTuple) = MPI.COMM_NULL
+reader_kw = (; typemap = Dict("MPI.Comm" => JLD2.Upgrade(MPI.Comm)))
+grids = [FieldTimeSeries(f, "ℵ"; backend = OnDisk(), reader_kw).grid for f in surface_files]
 Nz = size(first(grids), 3)
 c = Center()
 on_cells(f) = reduce(hcat, [[f(i, j, grid) for i in 1:size(grid, 1), j in 1:size(grid, 2)] for grid in grids])
