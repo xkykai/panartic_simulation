@@ -120,10 +120,12 @@ julia +1.13 --project=visualization visualization/movie.jl my.toml              
 julia +1.13 --project=visualization visualization/movie.jl my.toml 2010-10-20   # a still of one day
 ```
 
-It reads `arctic_sea_ice_surface.jld2` in `output_dir` and writes `<output_dir>/movie/`. Missing observations are
-downloaded into `observations/` (set `[visualization] observations_dir` in the config to put them elsewhere): daily
+It reads `arctic_sea_ice_surface.jld2` (one file per rank on several GPUs) in `output_dir` and writes
+`<output_dir>/movie/`. Missing observations are downloaded into `observations/` (set `[visualization] observations_dir` in the config to put them elsewhere): daily
 OSI SAF ice concentration (OSI-450-a, available 1978–2020, ~1 MB per day) and the 12 monthly Blue Marble images of NASA
 Earth Observatory for the land (~30 MB). A three-year movie takes about 20 minutes with 4 cores and 24 GB of memory.
+With `[visualization] sea_surface_temperature = true` the model map shows its surface temperature under translucent ice,
+with the model ice edge in black (`sea_ice_sst.mp4`).
 
 ## Files
 

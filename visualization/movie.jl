@@ -4,11 +4,14 @@
 #   julia +1.13 --project=visualization visualization/movie.jl [config.toml]               # movie of the whole run
 #   julia +1.13 --project=visualization visualization/movie.jl [config.toml] 2010-10-15    # one still of that day
 #
-# Reads arctic_sea_ice_surface.jld2 in the config's output_dir and writes <output_dir>/movie/. Downloads what is missing into
+# Reads arctic_sea_ice_surface.jld2 (one file per rank on several GPUs) in the config's output_dir and writes
+# <output_dir>/movie/. Downloads what is missing into
 # `observations/` (or [visualization] observations_dir in the config): daily OSI SAF ice concentration (OSI-450-a, 1978–2020,
 # ~1 MB per day) and the 12 monthly Blue Marble images of NASA Earth Observatory for the land (~30 MB).
 #
 # Model map: concentration below 0.15 drawn as open water; red line = observed ice edge (OSI SAF concentration 0.15).
+# With `[visualization] sea_surface_temperature = true`: the model's surface temperature (arctic_ocean_surface.jld2)
+# under its ice, drawn white and more opaque with concentration; black line = model ice edge.
 # Observed map: OSI SAF interpolated to the model grid (nearest point within 80 km). Land: Blue Marble, blended between
 # the two neighbouring months day by day, drawn on the model's land cells (model coastline in black).
 
@@ -22,7 +25,9 @@ config      = TOML.parsefile(config_file)
 still_day   = length(ARGS) ≥ 2 ? Date(ARGS[2]) : nothing
 output_dir  = config["paths"]["output_dir"]
 start_date  = Date(config["time"]["start_date"])
-obs_dir     = mkpath(get(get(config, "visualization", Dict()), "observations_dir", "observations"))
+visualization = get(config, "visualization", Dict())
+obs_dir     = mkpath(get(visualization, "observations_dir", "observations"))
+sst         = get(visualization, "sea_surface_temperature", false)
 movie_dir   = mkpath(joinpath(output_dir, "movie"))
 
 edge_color = "#ff1f1f"   # observed ice edge (and the observed extent line)
@@ -30,26 +35,43 @@ fps        = 24
 
 # ## Model grid and output
 
-surface_file = joinpath(output_dir, "arctic_sea_ice_surface.jld2")
-grid = FieldTimeSeries(surface_file, "ℵ"; backend = OnDisk()).grid
-Nx, Ny, Nz = size(grid)
+# One file, or on several GPUs one per rank, each with a strip of rows along y in rank order
+function output_files(name)
+    rank_files = filter(f -> occursin(Regex("^$(name)_rank\\d+\\.jld2\$"), f), readdir(output_dir))
+    return joinpath.(output_dir, isempty(rank_files) ? ["$name.jld2"] :
+                                 sort(rank_files; by = f -> parse(Int, match(r"(\d+)\.jld2$", f)[1])))
+end
+surface_files = output_files("arctic_sea_ice_surface")
+# Per-rank grids hold the run's MPI communicator, unreadable under another MPI library; the movie needs none
+const MPI = Oceananigans.DistributedComputations.MPI
+JLD2.rconvert(::Type{MPI.Comm}, ::NamedTuple) = MPI.COMM_NULL
+reader_kw = (; typemap = Dict("MPI.Comm" => JLD2.Upgrade(MPI.Comm)))
+grids = [FieldTimeSeries(f, "ℵ"; backend = OnDisk(), reader_kw).grid for f in surface_files]
+Nz = size(first(grids), 3)
 c = Center()
-land   = [immersed_inactive_node(i, j, Nz, grid, c, c, c) for i in 1:Nx, j in 1:Ny]
+on_cells(f) = reduce(hcat, [[f(i, j, grid) for i in 1:size(grid, 1), j in 1:size(grid, 2)] for grid in grids])
+land   = on_cells((i, j, grid) -> immersed_inactive_node(i, j, Nz, grid, c, c, c))
 ocean  = .!land
-area   = [Azᶜᶜᶜ(i, j, 1, grid) for i in 1:Nx, j in 1:Ny]
-lon    = [λnode(i, j, 1, grid, c, c, c) for i in 1:Nx, j in 1:Ny]
-lat    = [φnode(i, j, 1, grid, c, c, c) for i in 1:Nx, j in 1:Ny]
+area   = on_cells((i, j, grid) -> Azᶜᶜᶜ(i, j, 1, grid))
+lon    = on_cells((i, j, grid) -> λnode(i, j, 1, grid, c, c, c))
+lat    = on_cells((i, j, grid) -> φnode(i, j, 1, grid, c, c, c))
+Nx, Ny = size(land)
 
-file = jldopen(surface_file)
+files = jldopen.(surface_files)
+file = first(files)
 iterations = sort([k for k in keys(file["timeseries/t"]) if all(isdigit, k)]; by = k -> file["timeseries/t/$k"])
 t₀ = file["timeseries/t/$(first(iterations))"]   # the first snapshot is at noon on start_date
 record_of = Dict(start_date + Day(round(Int, (file["timeseries/t/$k"] - t₀) / 86400)) => k for k in iterations)
 
-without_halos(a) = (hx = (size(a, 1) - Nx) ÷ 2; hy = (size(a, 2) - Ny) ÷ 2; Float32.(a[hx+1:hx+Nx, hy+1:hy+Ny, 1]))
-function model_concentration(day)
-    ℵ = without_halos(file["timeseries/ℵ/$(record_of[day])"])
-    ℵ[land] .= NaN32
-    return ℵ
+function without_halos(a, grid)
+    nx, ny = size(grid, 1), size(grid, 2)
+    hx, hy = (size(a, 1) - nx) ÷ 2, (size(a, 2) - ny) ÷ 2
+    return Float32.(a[hx+1:hx+nx, hy+1:hy+ny, 1])
+end
+function model_surface(files, name, day)
+    field = reduce(hcat, [without_halos(f["timeseries/$name/$(record_of[day])"], grid) for (f, grid) in zip(files, grids)])
+    field[land] .= NaN32
+    return field
 end
 
 # ## Observations: OSI SAF ice concentration
@@ -106,7 +128,7 @@ function observed_concentration(day)
 end
 
 ice_extent(ℵ) = sum(area[ocean .& (ℵ .>= 0.15f0)]) / 1e12    # million km²
-model_extent    = [ice_extent(model_concentration(d)) for d in days]
+model_extent    = [ice_extent(model_surface(files, "ℵ", d)) for d in days]
 observed_extent = [ice_extent(observed_concentration(d)) for d in days]
 
 # ## Land: Blue Marble (NASA Earth Observatory, 2004, monthly; 5400 × 2700, 180°W–180°E, 90°N–90°S)
@@ -172,10 +194,20 @@ longitude_dateline = Float32.(ifelse.((abs.(lon) .< 15) .| (lat .> 84), NaN, mod
 
 open_water_below_15(ℵ) = ifelse.(isfinite.(ℵ) .& (ℵ .< 0.15f0), 0f0, ℵ)
 
-function concentration_map!(position, ℵ; title, edge = nothing)
+translucent_ice = cgrad([RGBAf(0.96, 0.97, 1, a) for a in range(0, 1, length = 256)])
+edge_widths = sst ? (2.6, 1.5) : (6.8, 4)
+
+function concentration_map!(position, ℵ; title, edge = nothing, temperature = nothing)
     ax = Axis(position; aspect = DataAspect(), title, titlesize = 30)
     hidedecorations!(ax); hidespines!(ax)
-    hm = heatmap!(ax, ℵ; colormap, colorrange = (0, 1), nan_color = :transparent)
+    if temperature === nothing
+        hm = heatmap!(ax, ℵ; colormap, colorrange = (0, 1), nan_color = :transparent)
+    else
+        hm = heatmap!(ax, temperature; colormap = :turbo, colorrange = (-2, 16), lowclip = first(cgrad(:turbo)),
+                      nan_color = :transparent)
+        heatmap!(ax, ℵ; colormap = translucent_ice, colorrange = (0, 1), nan_color = :transparent)
+        contour!(ax, 1:Nx, 1:Ny, ℵ; levels = [0.15], color = :black, linewidth = 1.3)
+    end
     image!(ax, (0.5, Nx + 0.5), (0.5, Ny + 0.5), land_image; interpolate = false)
     graticule = (:gray45, 0.5)
     contour!(ax, 1:Nx, 1:Ny, latitude; levels = [60, 70, 80], color = graticule, linewidth = 0.9)
@@ -183,21 +215,25 @@ function concentration_map!(position, ℵ; title, edge = nothing)
     contour!(ax, 1:Nx, 1:Ny, longitude_dateline; levels = [180], color = graticule, linewidth = 0.9)
     contour!(ax, 1:Nx, 1:Ny, Float32.(land); levels = [0.5], color = (:black, 0.85), linewidth = 1.1)   # coastline
     if edge !== nothing
-        contour!(ax, 1:Nx, 1:Ny, edge; levels = [0.15], color = (:black, 0.45), linewidth = 6.8)   # thin dark outline
-        contour!(ax, 1:Nx, 1:Ny, edge; levels = [0.15], color = edge_color, linewidth = 4)
+        contour!(ax, 1:Nx, 1:Ny, edge; levels = [0.15], color = (:black, 0.45), linewidth = edge_widths[1])   # thin dark outline
+        contour!(ax, 1:Nx, 1:Ny, edge; levels = [0.15], color = edge_color, linewidth = edge_widths[2])
     end
     return hm
 end
 
 n = Observable(1)
 on(k -> set_land!(days[k]), n); set_land!(days[1])
-model    = @lift model_concentration(days[$n])
+model    = @lift model_surface(files, "ℵ", days[$n])
 observed = @lift observed_concentration(days[$n])
 
 fig = Figure(size = (1920, 1080), backgroundcolor = :white, fontsize = 24)
 Label(fig[0, 1:2], @lift(Dates.format(days[$n], "d U yyyy")); fontsize = 40, font = :bold)
-hm = concentration_map!(fig[1, 1], @lift(open_water_below_15($model)); title = "Oceananigans + ClimaSeaIce", edge = observed)
-concentration_map!(fig[1, 2], @lift(open_water_below_15($observed)); title = "OSI SAF")
+ocean_files = sst ? jldopen.(output_files("arctic_ocean_surface")) : []
+temperature = sst ? @lift(model_surface(ocean_files, "T", days[$n])) : nothing
+hm_model = concentration_map!(fig[1, 1], sst ? model : @lift(open_water_below_15($model)); title = "Oceananigans + ClimaSeaIce",
+                              edge = observed, temperature)
+hm = concentration_map!(fig[1, 2], @lift(open_water_below_15($observed)); title = "OSI SAF")
+sst && Colorbar(fig[1, 0], hm_model; label = "sea surface temperature [°C]", flipaxis = false, ticks = -2:2:16)
 Colorbar(fig[1, 3], hm; label = "ice concentration")
 
 N = length(days)
@@ -213,15 +249,16 @@ axislegend(ax; position = :lb, framevisible = false, orientation = :horizontal)
 xlims!(ax, 0, N + 1)
 rowsize!(fig.layout, 1, Relative(0.68))
 
+name = sst ? "sea_ice_sst" : "sea_ice_concentration"
 if still_day === nothing
-    path = joinpath(movie_dir, "sea_ice_concentration.mp4")
+    path = joinpath(movie_dir, name * ".mp4")
     record(fig, path, 1:N; framerate = fps) do k
         n[] = k
     end
 else
     n[] = findfirst(==(still_day), days)
-    path = joinpath(movie_dir, "sea_ice_concentration_" * Dates.format(still_day, "yyyy-mm-dd") * ".png")
+    path = joinpath(movie_dir, name * "_" * Dates.format(still_day, "yyyy-mm-dd") * ".png")
     save(path, fig)
 end
-close(file)
+foreach(close, [files; ocean_files])
 @info "Saved $path"
